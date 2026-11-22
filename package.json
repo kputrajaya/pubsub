@@ -1,6 +1,6 @@
 {
   "name": "pubsub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Simple pub-sub server and SDK for easy small-scale sync between pages and devices.",
   "main": "server.js",
   "keywords": [
@@ -15,10 +15,10 @@
   "author": "Kevin Putrajaya",
   "license": "MIT",
   "dependencies": {
-    "body-parser": "^1.20.2",
-    "express": "^4.19.2",
+    "body-parser": "^2.4.0",
+    "express": "^5.3.0",
     "minimist": "^1.2.8",
     "node-cache": "^5.1.2",
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   }
 }

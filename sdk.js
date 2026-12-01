@@ -22,7 +22,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let ws, lastJson, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastJson, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -57,9 +57,9 @@ class PubSub {
       pubInterval = setInterval(this.pub, pubFrequency);
       subInterval = setInterval(this.sub, subFrequency);
 
-      const socket = new WebSocket(host);
-      ws = socket;
-      socket.onopen = (e) => {
+      const curSocket = new WebSocket(host);
+      socket = curSocket;
+      curSocket.onopen = (e) => {
         log('Connected');
         try {
           onOpen?.(e);
@@ -68,7 +68,7 @@ class PubSub {
         }
         this.sub();
       };
-      socket.onmessage = (e) => {
+      curSocket.onmessage = (e) => {
         log('Receive');
         lastJson = e.data;
         try {
@@ -77,13 +77,13 @@ class PubSub {
           console.error('Error parsing JSON:', err);
         }
       };
-      socket.onerror = (e) => {
+      curSocket.onerror = (e) => {
         console.error('WebSocket error:', e?.message ?? e?.type ?? 'unknown');
-        socket.close();
+        curSocket.close();
       };
-      socket.onclose = (e) => {
-        // Ignore sockets already replaced by a newer connection.
-        if (socket !== ws) return;
+      curSocket.onclose = (e) => {
+        // Ignore a socket that a newer connection has replaced.
+        if (curSocket !== socket) return;
         log('Disconnected:', e.reason);
         cleanup();
         try {
@@ -100,17 +100,17 @@ class PubSub {
 
     // Methods and properties
     this.pub = () => {
-      if (ws?.readyState !== WebSocket.OPEN) return;
+      if (socket?.readyState !== WebSocket.OPEN) return;
       const data = getData();
       const currentJson = JSON.stringify(data);
       if (currentJson === lastJson) return;
       log('Publish');
-      ws.send(JSON.stringify({ action: 'pub', key, data }));
+      socket.send(JSON.stringify({ action: 'pub', key, data }));
       lastJson = currentJson;
     };
     this.sub = () => {
-      if (ws?.readyState !== WebSocket.OPEN) return;
-      ws.send(JSON.stringify({ action: 'sub', key }));
+      if (socket?.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify({ action: 'sub', key }));
     };
     this.active = !!subKey;
     this.key = subKey;

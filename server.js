@@ -169,7 +169,7 @@ wss.on('connection', (ws) => {
 // Start server
 // Durability comes from checkpointing, so fsync once per checkpoint instead of
 // once per write, and checkpoint on a timer.
-const CHECKPOINT_INTERVAL = 10 * 1000;
+const CHECKPOINT_INTERVAL = 5 * 1000;
 const start = async () => {
   try {
     await store.query('PRAGMA synchronous = NORMAL');

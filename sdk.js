@@ -9,6 +9,8 @@ class PubSub {
       pubFrequency = 1000,
       subFrequency = 10000,
       reconnectDelay = 2000,
+      onOpen,
+      onClose,
     } = options;
 
     // Validate options
@@ -16,6 +18,8 @@ class PubSub {
     if (!appKey) throw new Error('Invalid appKey!');
     if (typeof getData !== 'function') throw new Error('Invalid getData!');
     if (typeof setData !== 'function') throw new Error('Invalid setData!');
+    if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
+    if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
     let ws, lastJson, pubInterval, subInterval, reconnectTimeout;
 
@@ -50,8 +54,13 @@ class PubSub {
       subInterval = setInterval(this.sub, subFrequency);
 
       ws = new WebSocket(host);
-      ws.onopen = () => {
+      ws.onopen = (e) => {
         console.log('Connected');
+        try {
+          onOpen?.(e);
+        } catch (err) {
+          console.error('Error in onOpen:', err);
+        }
         this.sub();
       };
       ws.onmessage = (e) => {
@@ -70,6 +79,11 @@ class PubSub {
       ws.onclose = (e) => {
         console.log('Disconnected:', e.reason);
         cleanup();
+        try {
+          onClose?.(e);
+        } catch (err) {
+          console.error('Error in onClose:', err);
+        }
         reconnectTimeout = setTimeout(connect, reconnectDelay);
       };
     };

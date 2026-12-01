@@ -13,10 +13,11 @@ $ node server.js
 
 ### Arguments
 
-| Name | Type    | Default | Description                            |
-| ---- | ------- | ------- | -------------------------------------- |
-| `-p` | integer | `8075`  | Port number that the server listens on |
-| `-t` | integer | `86400` | TTL of the stored data (seconds)       |
+| Name | Type    | Default                 | Description                                              |
+| ---- | ------- | ----------------------- | -------------------------------------------------------- |
+| `-p` | integer | `8075`                  | Port number that the server listens on                   |
+| `-t` | integer | `86400`                 | TTL of the stored data (seconds, refreshed on every read) |
+| `-d` | string  | directory of `server.js` | Directory holding the SQLite file (`cache.db`)           |
 
 ## Using the SDK
 
@@ -50,12 +51,14 @@ ps.pub();
 
 ### Options
 
-| Name             | Type    | Default | Description                                    |
-| ---------------- | ------- | ------- | ---------------------------------------------- |
-| `subKeyParam`    | string  | `k`     | URL param which contains the subscription key  |
-| `pubFrequency`   | integer | `1000`  | Delay between periodic check-and-publish (ms)  |
-| `subFrequency`   | integer | `10000` | Delay between periodic fetch, as fallback (ms) |
-| `reconnectDelay` | integer | `2000`  | Delay before retrying broken connections (ms)  |
+| Name             | Type     | Default | Description                                    |
+| ---------------- | -------- | ------- | ---------------------------------------------- |
+| `subKeyParam`    | string   | `k`     | URL param which contains the subscription key  |
+| `pubFrequency`   | integer  | `1000`  | Delay between periodic check-and-publish (ms)  |
+| `subFrequency`   | integer  | `10000` | Delay between periodic fetch, as fallback (ms) |
+| `reconnectDelay` | integer  | `2000`  | Delay before retrying broken connections (ms)  |
+| `onOpen`         | function | —       | Called on every connection open  |
+| `onClose`        | function | —       | Called on every connection loss  |
 
 ### Methods and Properties
 
@@ -83,5 +86,5 @@ Serve the folder over HTTP (e.g. `npx serve`) rather than opening the files dire
 
 - [Express](https://expressjs.com/)
 - [ws](https://www.npmjs.com/package/ws)
-- [node-cache](https://www.npmjs.com/package/node-cache)
+- [Keyv](https://github.com/jaredwray/keyv)
 - [minimist](https://www.npmjs.com/package/minimist)

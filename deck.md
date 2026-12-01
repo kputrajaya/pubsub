@@ -55,7 +55,7 @@ Once upon a time, when building a _web-app_, I faced these challenges:
 ### &#128452;&#65039; Server-side
 
 - **WebSocket**: Native real-time communication
-- **Cache backend**: In-memory storage with TTL
+- **Cache backend**: SQLite-backed key-value store with TTL
 - **Room-based**: Message routing based on keys
 
 ### &#128187; Client-side

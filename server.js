@@ -1,20 +1,45 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const bodyParser = require('body-parser');
 const express = require('express');
 const http = require('http');
 const minimist = require('minimist');
-const NodeCache = require('node-cache');
+const KeyvModule = require('keyv');
+const KeyvSqliteModule = require('@keyv/sqlite');
 const WebSocket = require('ws');
+
+const Keyv = KeyvModule.default ?? KeyvModule;
+const KeyvSqlite = KeyvSqliteModule.default ?? KeyvSqliteModule;
 
 const argv = minimist(process.argv.slice(2));
 const argPort = argv.p || 8075;
 const argTtl = argv.t || 86400;
+const argDir = argv.d || '';
 
 const MAX_KEY_LENGTH = 100;
 const MAX_PAYLOAD_BYTES = 512 * 1024;
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
 const ALLOWED_HOST = (process.env.ALLOWED_HOST || '').trim().toLowerCase();
 
-const cache = new NodeCache({ stdTTL: argTtl });
+const ttlMs = argTtl * 1000;
+const dataDir = argDir ? path.resolve(argDir) : __dirname;
+const dataFile = path.join(dataDir, 'cache.db');
+fs.mkdirSync(dataDir, { recursive: true });
+
+const cache = new Keyv({
+  store: new KeyvSqlite({
+    uri: `sqlite://${dataFile}`,
+    table: 'cache',
+    busyTimeout: 5000,
+    wal: true,
+    clearExpiredInterval: 60 * 1000,
+  }),
+  ttl: ttlMs,
+});
+cache.on('error', (error) => {
+  console.error(`Cache error: ${error.message}`);
+});
+
 const keyClients = new Map();
 
 // Helpers
@@ -45,11 +70,16 @@ const clientDelete = (client) => {
     }
   }
 };
-const get = (key) => {
-  return cache.get(key);
+// Reads a key and refreshes TTL in background
+const get = async (key) => {
+  const data = await cache.get(key);
+  if (data !== undefined) {
+    cache.set(key, data, ttlMs).catch((error) => console.error(`TTL refresh error: ${error.message}`));
+  }
+  return data;
 };
-const setAndPublish = (key, data, self = null) => {
-  cache.set(key, data);
+const setAndPublish = async (key, data, self = null) => {
+  await cache.set(key, data);
   const dataJson = JSON.stringify(data);
   (keyClients.get(key) || []).forEach((client) => {
     if (client !== self && client.readyState === WebSocket.OPEN) {
@@ -66,16 +96,26 @@ app.use((req, res, next) => {
   if (!isAllowedHost(req.headers.host)) return res.status(403).json();
   return next();
 });
-app.post('/cache/:key', (req, res) => {
+app.post('/cache/:key', async (req, res) => {
   if (req.body === undefined) return res.status(400).json();
   if (!isValidKey(req.params.key)) return res.status(400).json();
-  setAndPublish(req.params.key, req.body);
-  res.json();
+  try {
+    await setAndPublish(req.params.key, req.body);
+  } catch (error) {
+    console.error(`Publish error: ${error.message}`);
+    return res.status(500).json();
+  }
+  return res.json();
 });
-app.get('/cache/:key', (req, res) => {
+app.get('/cache/:key', async (req, res) => {
   if (!isValidKey(req.params.key)) return res.status(400).json();
-  const data = get(req.params.key);
-  res.json(data === undefined ? null : data);
+  try {
+    const data = await get(req.params.key);
+    return res.json(data === undefined ? null : data);
+  } catch (error) {
+    console.error(`Read error: ${error.message}`);
+    return res.status(500).json();
+  }
 });
 
 // WebSocket handlers
@@ -94,26 +134,33 @@ wss.on('connection', (ws) => {
   ws.on('error', (error) => {
     console.warn(`WebSocket client error: ${error.code || 'unknown'}`);
   });
+  // Serialize handling so messages are applied in arrival order.
+  let queue = Promise.resolve();
   ws.on('message', (message) => {
-    let parsed;
-    try {
-      parsed = JSON.parse(message);
-    } catch { }
-    if (!parsed || !isValidKey(parsed.key)) return;
+    queue = queue.then(async () => {
+      let parsed;
+      try {
+        parsed = JSON.parse(message);
+      } catch { }
+      if (!parsed || !isValidKey(parsed.key)) return;
 
-    switch (parsed.action) {
-      case 'pub':
-        if (parsed.data === undefined) return;
-        setAndPublish(parsed.key, parsed.data, ws);
-        break;
-      case 'sub':
-        clientAdd(parsed.key, ws);
-        const data = get(parsed.key);
-        if (data !== undefined) {
-          ws.send(JSON.stringify(data));
+      switch (parsed.action) {
+        case 'pub':
+          if (parsed.data === undefined) return;
+          await setAndPublish(parsed.key, parsed.data, ws);
+          break;
+        case 'sub': {
+          clientAdd(parsed.key, ws);
+          const data = await get(parsed.key);
+          if (data !== undefined) {
+            ws.send(JSON.stringify(data));
+          }
+          break;
         }
-        break;
-    }
+      }
+    }).catch((error) => {
+      console.error(`WebSocket message error: ${error.message}`);
+    });
   });
   ws.on('close', () => {
     console.log('Client disconnected');
@@ -123,5 +170,5 @@ wss.on('connection', (ws) => {
 
 // Start server
 server.listen(argPort, () => {
-  console.log(`Server is running on port ${argPort} with TTL ${argTtl}`);
+  console.log(`Server is running on port ${argPort} with TTL ${argTtl} and data in ${dataFile}`);
 });

@@ -1,6 +1,3 @@
 .DS_Store
-data/
 node_modules/
-cache.db
-cache.db-shm
-cache.db-wal
+cache.db*

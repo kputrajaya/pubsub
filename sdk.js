@@ -7,10 +7,11 @@ class PubSub {
       setData,
       subKeyParam = 'k',
       pubFrequency = 1000,
-      subFrequency = 10000,
+      subFrequency = 30000,
       reconnectDelay = 2000,
       onOpen,
       onClose,
+      debug = false,
     } = options;
 
     // Validate options
@@ -24,6 +25,9 @@ class PubSub {
     let ws, lastJson, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
+    const log = (...args) => {
+      if (debug) console.log(...args);
+    };
     const getParam = (name) => {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -53,9 +57,10 @@ class PubSub {
       pubInterval = setInterval(this.pub, pubFrequency);
       subInterval = setInterval(this.sub, subFrequency);
 
-      ws = new WebSocket(host);
-      ws.onopen = (e) => {
-        console.log('Connected');
+      const socket = new WebSocket(host);
+      ws = socket;
+      socket.onopen = (e) => {
+        log('Connected');
         try {
           onOpen?.(e);
         } catch (err) {
@@ -63,8 +68,8 @@ class PubSub {
         }
         this.sub();
       };
-      ws.onmessage = (e) => {
-        console.debug('Receive');
+      socket.onmessage = (e) => {
+        log('Receive');
         lastJson = e.data;
         try {
           setData(JSON.parse(lastJson));
@@ -72,12 +77,14 @@ class PubSub {
           console.error('Error parsing JSON:', err);
         }
       };
-      ws.onerror = function (err) {
-        console.error('Error:', err.message);
-        ws.close();
+      socket.onerror = (e) => {
+        console.error('WebSocket error:', e?.message ?? e?.type ?? 'unknown');
+        socket.close();
       };
-      ws.onclose = (e) => {
-        console.log('Disconnected:', e.reason);
+      socket.onclose = (e) => {
+        // Ignore sockets already replaced by a newer connection.
+        if (socket !== ws) return;
+        log('Disconnected:', e.reason);
         cleanup();
         try {
           onClose?.(e);
@@ -97,7 +104,7 @@ class PubSub {
       const data = getData();
       const currentJson = JSON.stringify(data);
       if (currentJson === lastJson) return;
-      console.debug('Publish');
+      log('Publish');
       ws.send(JSON.stringify({ action: 'pub', key, data }));
       lastJson = currentJson;
     };

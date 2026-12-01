@@ -12,9 +12,15 @@ const Keyv = KeyvModule.default ?? KeyvModule;
 const KeyvSqlite = KeyvSqliteModule.default ?? KeyvSqliteModule;
 
 const argv = minimist(process.argv.slice(2));
-const argPort = argv.p || 8075;
-const argTtl = argv.t || 86400;
-const argDir = argv.d || '';
+
+const parsePositiveInt = (value, fallback) => {
+  const parsed = Number.parseInt(value, 10);
+  return parsed > 0 ? parsed : fallback;
+};
+
+const argPort = parsePositiveInt(argv.p, 8075);
+const argTtl = parsePositiveInt(argv.t, 86400);
+const argDir = typeof argv.d === 'string' ? argv.d : '';
 
 const MAX_KEY_LENGTH = 100;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
@@ -22,6 +28,7 @@ const CACHE_TIMEOUT = 5000;
 const CACHE_CLEAR_INTERVAL = 60 * 1000;
 const WAL_AUTO_CHECKPOINT = 100;
 const WAL_CHECKPOINT_INTERVAL = 5 * 1000;
+const WS_HEARTBEAT_INTERVAL = 30 * 1000;
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
 const ALLOWED_HOST = (process.env.ALLOWED_HOST || '').trim().toLowerCase();
 
@@ -72,7 +79,6 @@ const clientDelete = (client) => {
     }
   }
 };
-// Reads a key and refreshes TTL in background
 const get = async (key) => {
   const data = await cache.get(key);
   if (data !== undefined) {
@@ -92,12 +98,12 @@ const setAndPublish = async (key, data, self = null) => {
 
 // HTTP handlers
 const app = express();
-app.use(bodyParser.json({ limit: MAX_PAYLOAD_BYTES }));
 const server = http.createServer(app);
 app.use((req, res, next) => {
   if (!isAllowedHost(req.headers.host)) return res.status(403).json();
   return next();
 });
+app.use(bodyParser.json({ limit: MAX_PAYLOAD_BYTES }));
 app.post('/cache/:key', async (req, res) => {
   if (req.body === undefined) return res.status(400).json();
   if (!isValidKey(req.params.key)) return res.status(400).json();
@@ -133,6 +139,10 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', (ws) => {
   console.log('Client connected');
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
   ws.on('error', (error) => {
     console.warn(`WebSocket client error: ${error.code || 'unknown'}`);
   });
@@ -170,9 +180,16 @@ wss.on('connection', (ws) => {
   });
 });
 
+// Drop dead clients using heartbeats
+setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (!client.isAlive) return client.terminate();
+    client.isAlive = false;
+    return client.ping();
+  });
+}, WS_HEARTBEAT_INTERVAL).unref();
+
 // Start server
-// Durability comes from checkpointing, so fsync once per checkpoint instead of
-// once per write, and checkpoint on a timer.
 const start = async () => {
   try {
     await store.query('PRAGMA synchronous = NORMAL');

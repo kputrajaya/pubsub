@@ -55,10 +55,11 @@ ps.pub();
 | ---------------- | -------- | ------- | ---------------------------------------------- |
 | `subKeyParam`    | string   | `k`     | URL param which contains the subscription key  |
 | `pubFrequency`   | integer  | `1000`  | Delay between periodic check-and-publish (ms)  |
-| `subFrequency`   | integer  | `10000` | Delay between periodic fetch, as fallback (ms) |
+| `subFrequency`   | integer  | `30000` | Delay between periodic fetch, as fallback (ms) |
 | `reconnectDelay` | integer  | `2000`  | Delay before retrying broken connections (ms)  |
-| `onOpen`         | function | —       | Called on every connection open  |
-| `onClose`        | function | —       | Called on every connection loss  |
+| `onOpen`         | function | —       | Called on every connection open                |
+| `onClose`        | function | —       | Called on every connection loss                |
+| `debug`          | boolean  | `false` | Log connect, disconnect, send and receive      |
 
 ### Methods and Properties
 

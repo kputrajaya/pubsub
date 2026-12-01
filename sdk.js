@@ -101,12 +101,16 @@ class PubSub {
     // Methods and properties
     this.pub = () => {
       if (socket?.readyState !== WebSocket.OPEN) return;
-      const data = getData();
-      const currentJson = JSON.stringify(data);
-      if (currentJson === lastJson) return;
-      log('Publish');
-      socket.send(JSON.stringify({ action: 'pub', key, data }));
-      lastJson = currentJson;
+      try {
+        const data = getData();
+        const currentJson = JSON.stringify(data);
+        if (currentJson === lastJson) return;
+        log('Publish');
+        socket.send(JSON.stringify({ action: 'pub', key, data }));
+        lastJson = currentJson;
+      } catch (err) {
+        console.error('Error publishing:', err);
+      }
     };
     this.sub = () => {
       if (socket?.readyState !== WebSocket.OPEN) return;

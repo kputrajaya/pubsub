@@ -113,7 +113,7 @@ app.post('/cache/:key', async (req, res) => {
     console.error(`Publish error: ${error.message}`);
     return res.status(500).json();
   }
-  return res.json();
+  return res.status(204).end();
 });
 app.get('/cache/:key', async (req, res) => {
   if (!isValidKey(req.params.key)) return res.status(400).json();

@@ -17,7 +17,9 @@ const argTtl = argv.t || 86400;
 const argDir = argv.d || '';
 
 const MAX_KEY_LENGTH = 100;
-const MAX_PAYLOAD_BYTES = 512 * 1024;
+const MAX_PAYLOAD_BYTES = 1024 * 1024;
+const WAL_AUTO_CHECKPOINT = 100;
+const WAL_CHECKPOINT_INTERVAL = 5 * 1000;
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
 const ALLOWED_HOST = (process.env.ALLOWED_HOST || '').trim().toLowerCase();
 
@@ -169,11 +171,10 @@ wss.on('connection', (ws) => {
 // Start server
 // Durability comes from checkpointing, so fsync once per checkpoint instead of
 // once per write, and checkpoint on a timer.
-const CHECKPOINT_INTERVAL = 5 * 1000;
 const start = async () => {
   try {
     await store.query('PRAGMA synchronous = NORMAL');
-    await store.query('PRAGMA wal_autocheckpoint = 100');
+    await store.query(`PRAGMA wal_autocheckpoint = ${WAL_AUTO_CHECKPOINT}`);
   } catch (error) {
     console.error(`Cache setup error: ${error.message}`);
   }
@@ -183,6 +184,6 @@ const start = async () => {
   setInterval(() => {
     store.query('PRAGMA wal_checkpoint(PASSIVE)')
       .catch((error) => console.error(`Checkpoint error: ${error.message}`));
-  }, CHECKPOINT_INTERVAL).unref();
+  }, WAL_CHECKPOINT_INTERVAL).unref();
 };
 start();

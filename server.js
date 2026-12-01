@@ -26,16 +26,14 @@ const dataDir = argDir ? path.resolve(argDir) : __dirname;
 const dataFile = path.join(dataDir, 'cache.db');
 fs.mkdirSync(dataDir, { recursive: true });
 
-const cache = new Keyv({
-  store: new KeyvSqlite({
-    uri: `sqlite://${dataFile}`,
-    table: 'cache',
-    busyTimeout: 5000,
-    wal: true,
-    clearExpiredInterval: 60 * 1000,
-  }),
-  ttl: ttlMs,
+const store = new KeyvSqlite({
+  uri: `sqlite://${dataFile}`,
+  table: 'cache',
+  busyTimeout: 5000,
+  wal: true,
+  clearExpiredInterval: 60 * 1000,
 });
+const cache = new Keyv({ store, ttl: ttlMs });
 cache.on('error', (error) => {
   console.error(`Cache error: ${error.message}`);
 });
@@ -169,6 +167,22 @@ wss.on('connection', (ws) => {
 });
 
 // Start server
-server.listen(argPort, () => {
-  console.log(`Server is running on port ${argPort} with TTL ${argTtl} and data in ${dataFile}`);
-});
+// Durability comes from checkpointing, so fsync once per checkpoint instead of
+// once per write, and checkpoint on a timer.
+const CHECKPOINT_INTERVAL = 10 * 1000;
+const start = async () => {
+  try {
+    await store.query('PRAGMA synchronous = NORMAL');
+    await store.query('PRAGMA wal_autocheckpoint = 100');
+  } catch (error) {
+    console.error(`Cache setup error: ${error.message}`);
+  }
+  server.listen(argPort, () => {
+    console.log(`Server is running on port ${argPort} with TTL ${argTtl} and data in ${dataFile}`);
+  });
+  setInterval(() => {
+    store.query('PRAGMA wal_checkpoint(PASSIVE)')
+      .catch((error) => console.error(`Checkpoint error: ${error.message}`));
+  }, CHECKPOINT_INTERVAL).unref();
+};
+start();

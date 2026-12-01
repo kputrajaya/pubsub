@@ -100,29 +100,29 @@ const setAndPublish = async (key, data, self = null) => {
 const app = express();
 const server = http.createServer(app);
 app.use((req, res, next) => {
-  if (!isAllowedHost(req.headers.host)) return res.status(403).json();
+  if (!isAllowedHost(req.headers.host)) return res.status(403).end();
   return next();
 });
 app.use(bodyParser.json({ limit: MAX_PAYLOAD_BYTES }));
 app.post('/cache/:key', async (req, res) => {
-  if (req.body === undefined) return res.status(400).json();
-  if (!isValidKey(req.params.key)) return res.status(400).json();
+  if (req.body === undefined) return res.status(400).end();
+  if (!isValidKey(req.params.key)) return res.status(400).end();
   try {
     await setAndPublish(req.params.key, req.body);
   } catch (error) {
     console.error(`Publish error: ${error.message}`);
-    return res.status(500).json();
+    return res.status(500).end();
   }
   return res.status(204).end();
 });
 app.get('/cache/:key', async (req, res) => {
-  if (!isValidKey(req.params.key)) return res.status(400).json();
+  if (!isValidKey(req.params.key)) return res.status(400).end();
   try {
     const data = await get(req.params.key);
     return res.json(data === undefined ? null : data);
   } catch (error) {
     console.error(`Read error: ${error.message}`);
-    return res.status(500).json();
+    return res.status(500).end();
   }
 });
 

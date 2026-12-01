@@ -18,6 +18,8 @@ const argDir = argv.d || '';
 
 const MAX_KEY_LENGTH = 100;
 const MAX_PAYLOAD_BYTES = 1024 * 1024;
+const CACHE_TIMEOUT = 5000;
+const CACHE_CLEAR_INTERVAL = 60 * 1000;
 const WAL_AUTO_CHECKPOINT = 100;
 const WAL_CHECKPOINT_INTERVAL = 5 * 1000;
 const RESERVED_KEYS = new Set(Object.getOwnPropertyNames(Object.prototype));
@@ -31,9 +33,9 @@ fs.mkdirSync(dataDir, { recursive: true });
 const store = new KeyvSqlite({
   uri: `sqlite://${dataFile}`,
   table: 'cache',
-  busyTimeout: 5000,
+  busyTimeout: CACHE_TIMEOUT,
   wal: true,
-  clearExpiredInterval: 60 * 1000,
+  clearExpiredInterval: CACHE_CLEAR_INTERVAL,
 });
 const cache = new Keyv({ store, ttl: ttlMs });
 cache.on('error', (error) => {

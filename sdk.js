@@ -106,7 +106,7 @@ class PubSub {
         data = getData();
         currentJson = JSON.stringify(data);
       } catch (err) {
-        console.error('Error publishing:', err);
+        console.error('Error forming JSON:', err);
         return;
       }
       if (currentJson === lastJson) return;

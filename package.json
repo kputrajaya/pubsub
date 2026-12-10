@@ -1,6 +1,6 @@
 {
   "name": "pubsub",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Simple pub-sub server and SDK for easy small-scale sync between pages and devices.",
   "main": "server.js",
   "keywords": [

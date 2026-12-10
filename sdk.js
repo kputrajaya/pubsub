@@ -6,6 +6,7 @@ class PubSub {
       getData,
       setData,
       subKeyParam = 'k',
+      readOnly = false,
       pubFrequency = 1000,
       subFrequency = 30000,
       reconnectDelay = 2000,
@@ -17,7 +18,7 @@ class PubSub {
     // Validate options
     if (!host) throw new Error('Invalid host!');
     if (!appKey) throw new Error('Invalid appKey!');
-    if (typeof getData !== 'function') throw new Error('Invalid getData!');
+    if (!readOnly && typeof getData !== 'function') throw new Error('Invalid getData!');
     if (typeof setData !== 'function') throw new Error('Invalid setData!');
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
@@ -54,7 +55,7 @@ class PubSub {
     const connect = () => {
       cleanup();
       lastJson = null;
-      pubInterval = setInterval(this.pub, pubFrequency);
+      if (!readOnly) pubInterval = setInterval(this.pub, pubFrequency);
       subInterval = setInterval(this.sub, subFrequency);
 
       const curSocket = new WebSocket(host);
@@ -100,6 +101,7 @@ class PubSub {
 
     // Methods and properties
     this.pub = () => {
+      if (readOnly) return;
       if (socket?.readyState !== WebSocket.OPEN) return;
       let data, currentJson;
       try {

@@ -49,17 +49,29 @@ To also publish in _real-time_, call this method on relevant events:
 ps.pub();
 ```
 
+To only receive data, set `readOnly`. The page then never publishes (no periodic check, `getData` is not required and `ps.pub()` does nothing):
+
+```js
+const ps = new PubSub({
+  host: 'ws://localhost:8075',
+  appKey: 'sample',
+  readOnly: true,
+  setData: (v) => (name = v),
+});
+```
+
 ### Options
 
-| Name             | Type     | Default | Description                                    |
-| ---------------- | -------- | ------- | ---------------------------------------------- |
-| `subKeyParam`    | string   | `k`     | URL param which contains the subscription key  |
-| `pubFrequency`   | integer  | `1000`  | Delay between periodic check-and-publish (ms)  |
-| `subFrequency`   | integer  | `30000` | Delay between periodic fetch, as fallback (ms) |
-| `reconnectDelay` | integer  | `2000`  | Delay before retrying broken connections (ms)  |
-| `onOpen`         | function | —       | Called on every connection open                |
-| `onClose`        | function | —       | Called on every connection loss                |
-| `debug`          | boolean  | `false` | Log connect, disconnect, send and receive      |
+| Name             | Type     | Default | Description                                              |
+| ---------------- | -------- | ------- | -------------------------------------------------------- |
+| `subKeyParam`    | string   | `k`     | URL param which contains the subscription key            |
+| `readOnly`       | boolean  | `false` | Subscribe only; never publishes (no `getData` needed)    |
+| `pubFrequency`   | integer  | `1000`  | Delay between periodic check-and-publish (ms)            |
+| `subFrequency`   | integer  | `30000` | Delay between periodic fetch, as fallback (ms)           |
+| `reconnectDelay` | integer  | `2000`  | Delay before retrying broken connections (ms)            |
+| `onOpen`         | function | —       | Called on every connection open                          |
+| `onClose`        | function | —       | Called on every connection loss                          |
+| `debug`          | boolean  | `false` | Log connect, disconnect, send and receive                |
 
 ### Methods and Properties
 

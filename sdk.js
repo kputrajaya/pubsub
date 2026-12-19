@@ -23,7 +23,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let socket, lastSentJson, lastReceivedJson = null, dirty = false, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastSentJson = null, lastReceivedJson = null, dirty = false, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -67,8 +67,8 @@ class PubSub {
         } catch (err) {
           console.error('Error in onOpen:', err);
         }
-        const publishFirst = !readOnly && (dirty || (lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson));
-        if (publishFirst) this.pub();
+        const pubFirst = dirty || (lastReceivedJson !== null && JSON.stringify(getData?.()) !== lastReceivedJson);
+        if (pubFirst) this.pub();
         this.sub();
       };
       curSocket.onmessage = (e) => {

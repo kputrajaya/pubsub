@@ -67,15 +67,8 @@ class PubSub {
         } catch (err) {
           console.error('Error in onOpen:', err);
         }
-        let publishFirst = dirty;
-        if (!publishFirst) {
-          try {
-            publishFirst = lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson;
-          } catch (err) {
-            console.error('Error forming JSON:', err);
-          }
-        }
-        if (publishFirst && !readOnly) this.pub();
+        const publishFirst = !readOnly && (dirty || (lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson));
+        if (publishFirst) this.pub();
         this.sub();
       };
       curSocket.onmessage = (e) => {

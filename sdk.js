@@ -7,8 +7,8 @@ class PubSub {
       setData = () => {},
       subKeyParam = 'k',
       readOnly = false,
-      pubFrequency = 1000,
-      subFrequency = 30000,
+      pubFrequency = 3000,
+      subFrequency = 60000,
       reconnectDelay = 2000,
       onOpen,
       onClose,
@@ -73,10 +73,11 @@ class PubSub {
       };
       curSocket.onmessage = (e) => {
         log('Receive');
-        lastReceivedJson = e.data;
-        lastSentJson = null;
         try {
-          setData(JSON.parse(lastReceivedJson));
+          const data = JSON.parse(e.data);
+          lastReceivedJson = e.data;
+          lastSentJson = null;
+          setData(data);
         } catch (err) {
           console.error('Error parsing JSON:', err);
         }
@@ -117,7 +118,10 @@ class PubSub {
         console.error('Error forming JSON:', err);
         return;
       }
-      if (currentJson === lastSentJson || currentJson === lastReceivedJson) return;
+      if (currentJson === lastSentJson || currentJson === lastReceivedJson) {
+        dirty = false;
+        return;
+      }
       log('Publish');
       socket.send(JSON.stringify({ action: 'pub', key, data }));
       lastSentJson = currentJson;

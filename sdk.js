@@ -74,6 +74,7 @@ class PubSub {
       curSocket.onmessage = (e) => {
         log('Receive');
         lastReceivedJson = e.data;
+        lastSentJson = null;
         try {
           setData(JSON.parse(lastReceivedJson));
         } catch (err) {

@@ -23,7 +23,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let socket, lastJson, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastJson, lastServerJson, everSynced, dirty = false, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -67,13 +67,25 @@ class PubSub {
         } catch (err) {
           console.error('Error in onOpen:', err);
         }
+        let publishFirst = dirty;
+        if (!publishFirst && everSynced) {
+          try {
+            publishFirst = JSON.stringify(getData()) !== lastServerJson;
+          } catch (err) {
+            console.error('Error forming JSON:', err);
+          }
+        }
+        if (publishFirst && !readOnly) this.pub();
         this.sub();
       };
       curSocket.onmessage = (e) => {
         log('Receive');
         lastJson = e.data;
         try {
-          setData(JSON.parse(lastJson));
+          const data = JSON.parse(lastJson);
+          lastServerJson = JSON.stringify(data);
+          everSynced = true;
+          setData(data);
         } catch (err) {
           console.error('Error parsing JSON:', err);
         }
@@ -102,7 +114,10 @@ class PubSub {
     // Methods and properties
     this.pub = () => {
       if (readOnly) return;
-      if (socket?.readyState !== WebSocket.OPEN) return;
+      if (socket?.readyState !== WebSocket.OPEN) {
+        dirty = true;
+        return;
+      }
       let data, currentJson;
       try {
         data = getData();
@@ -115,6 +130,7 @@ class PubSub {
       log('Publish');
       socket.send(JSON.stringify({ action: 'pub', key, data }));
       lastJson = currentJson;
+      dirty = false;
     };
     this.sub = () => {
       if (socket?.readyState !== WebSocket.OPEN) return;

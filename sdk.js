@@ -3,8 +3,8 @@ class PubSub {
     const {
       host,
       appKey,
-      getData,
-      setData,
+      getData = () => {},
+      setData = () => {},
       subKeyParam = 'k',
       readOnly = false,
       pubFrequency = 1000,
@@ -67,7 +67,7 @@ class PubSub {
         } catch (err) {
           console.error('Error in onOpen:', err);
         }
-        const pubFirst = dirty || (lastReceivedJson !== null && JSON.stringify(getData?.()) !== lastReceivedJson);
+        const pubFirst = dirty || (lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson);
         if (pubFirst) this.pub();
         this.sub();
       };
@@ -75,7 +75,7 @@ class PubSub {
         log('Receive');
         try {
           const data = JSON.parse(e.data);
-          lastReceivedJson = JSON.stringify(data);
+          lastReceivedJson = e.data;
           setData(data);
         } catch (err) {
           console.error('Error parsing JSON:', err);

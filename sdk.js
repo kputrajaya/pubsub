@@ -23,7 +23,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let socket, lastSentJson, lastReceivedJson, everSynced, dirty = false, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastSentJson, lastReceivedJson = null, dirty = false, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -68,9 +68,9 @@ class PubSub {
           console.error('Error in onOpen:', err);
         }
         let publishFirst = dirty;
-        if (!publishFirst && everSynced) {
+        if (!publishFirst) {
           try {
-            publishFirst = JSON.stringify(getData()) !== lastReceivedJson;
+            publishFirst = lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson;
           } catch (err) {
             console.error('Error forming JSON:', err);
           }
@@ -83,7 +83,6 @@ class PubSub {
         try {
           const data = JSON.parse(e.data);
           lastReceivedJson = JSON.stringify(data);
-          everSynced = true;
           setData(data);
         } catch (err) {
           console.error('Error parsing JSON:', err);

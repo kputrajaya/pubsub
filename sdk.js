@@ -3,12 +3,12 @@ class PubSub {
     const {
       host,
       appKey,
-      getData,
-      setData,
+      getData = () => {},
+      setData = () => {},
       subKeyParam = 'k',
       readOnly = false,
-      pubFrequency = 1000,
-      subFrequency = 30000,
+      pubFrequency = 3000,
+      subFrequency = 60000,
       reconnectDelay = 2000,
       onOpen,
       onClose,
@@ -23,7 +23,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let socket, lastJson, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastSentJson = null, lastReceivedJson = null, dirty = false, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -54,7 +54,7 @@ class PubSub {
     };
     const connect = () => {
       cleanup();
-      lastJson = null;
+      lastSentJson = null;
       if (!readOnly) pubInterval = setInterval(this.pub, pubFrequency);
       subInterval = setInterval(this.sub, subFrequency);
 
@@ -67,13 +67,17 @@ class PubSub {
         } catch (err) {
           console.error('Error in onOpen:', err);
         }
+        const pubFirst = dirty || (lastReceivedJson !== null && JSON.stringify(getData()) !== lastReceivedJson);
+        if (pubFirst) this.pub();
         this.sub();
       };
       curSocket.onmessage = (e) => {
         log('Receive');
-        lastJson = e.data;
         try {
-          setData(JSON.parse(lastJson));
+          const data = JSON.parse(e.data);
+          lastReceivedJson = e.data;
+          lastSentJson = null;
+          setData(data);
         } catch (err) {
           console.error('Error parsing JSON:', err);
         }
@@ -102,7 +106,10 @@ class PubSub {
     // Methods and properties
     this.pub = () => {
       if (readOnly) return;
-      if (socket?.readyState !== WebSocket.OPEN) return;
+      if (socket?.readyState !== WebSocket.OPEN) {
+        dirty = true;
+        return;
+      }
       let data, currentJson;
       try {
         data = getData();
@@ -111,10 +118,14 @@ class PubSub {
         console.error('Error forming JSON:', err);
         return;
       }
-      if (currentJson === lastJson) return;
+      if (currentJson === lastSentJson || currentJson === lastReceivedJson) {
+        dirty = false;
+        return;
+      }
       log('Publish');
       socket.send(JSON.stringify({ action: 'pub', key, data }));
-      lastJson = currentJson;
+      lastSentJson = currentJson;
+      dirty = false;
     };
     this.sub = () => {
       if (socket?.readyState !== WebSocket.OPEN) return;

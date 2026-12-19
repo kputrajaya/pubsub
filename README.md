@@ -66,8 +66,8 @@ const ps = new PubSub({
 | ---------------- | -------- | ------- | -------------------------------------------------------- |
 | `subKeyParam`    | string   | `k`     | URL param which contains the subscription key            |
 | `readOnly`       | boolean  | `false` | Subscribe only; never publishes (no `getData` needed)    |
-| `pubFrequency`   | integer  | `1000`  | Delay between periodic check-and-publish (ms)            |
-| `subFrequency`   | integer  | `30000` | Delay between periodic fetch, as fallback (ms)           |
+| `pubFrequency`   | integer  | `3000`  | Delay between periodic check-and-publish (ms)            |
+| `subFrequency`   | integer  | `60000` | Delay between periodic fetch, as fallback (ms)           |
 | `reconnectDelay` | integer  | `2000`  | Delay before retrying broken connections (ms)            |
 | `onOpen`         | function | —       | Called on every connection open                          |
 | `onClose`        | function | —       | Called on every connection loss                          |

@@ -23,7 +23,7 @@ class PubSub {
     if (onOpen !== undefined && typeof onOpen !== 'function') throw new Error('Invalid onOpen!');
     if (onClose !== undefined && typeof onClose !== 'function') throw new Error('Invalid onClose!');
 
-    let socket, lastJson, lastServerJson, everSynced, dirty = false, pubInterval, subInterval, reconnectTimeout;
+    let socket, lastSentJson, lastReceivedJson, everSynced, dirty = false, pubInterval, subInterval, reconnectTimeout;
 
     // Helpers
     const log = (...args) => {
@@ -54,7 +54,7 @@ class PubSub {
     };
     const connect = () => {
       cleanup();
-      lastJson = null;
+      lastSentJson = null;
       if (!readOnly) pubInterval = setInterval(this.pub, pubFrequency);
       subInterval = setInterval(this.sub, subFrequency);
 
@@ -70,7 +70,7 @@ class PubSub {
         let publishFirst = dirty;
         if (!publishFirst && everSynced) {
           try {
-            publishFirst = JSON.stringify(getData()) !== lastServerJson;
+            publishFirst = JSON.stringify(getData()) !== lastReceivedJson;
           } catch (err) {
             console.error('Error forming JSON:', err);
           }
@@ -80,10 +80,9 @@ class PubSub {
       };
       curSocket.onmessage = (e) => {
         log('Receive');
-        lastJson = e.data;
         try {
-          const data = JSON.parse(lastJson);
-          lastServerJson = JSON.stringify(data);
+          const data = JSON.parse(e.data);
+          lastReceivedJson = JSON.stringify(data);
           everSynced = true;
           setData(data);
         } catch (err) {
@@ -126,10 +125,10 @@ class PubSub {
         console.error('Error forming JSON:', err);
         return;
       }
-      if (currentJson === lastJson) return;
+      if (currentJson === lastSentJson || currentJson === lastReceivedJson) return;
       log('Publish');
       socket.send(JSON.stringify({ action: 'pub', key, data }));
-      lastJson = currentJson;
+      lastSentJson = currentJson;
       dirty = false;
     };
     this.sub = () => {

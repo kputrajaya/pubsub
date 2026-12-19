@@ -73,10 +73,9 @@ class PubSub {
       };
       curSocket.onmessage = (e) => {
         log('Receive');
+        lastReceivedJson = e.data;
         try {
-          const data = JSON.parse(e.data);
-          lastReceivedJson = e.data;
-          setData(data);
+          setData(JSON.parse(lastReceivedJson));
         } catch (err) {
           console.error('Error parsing JSON:', err);
         }

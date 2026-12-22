@@ -130,6 +130,17 @@ app.get('/cache/:key', async (req, res) => {
 const wss = new WebSocket.Server({
   server,
   maxPayload: MAX_PAYLOAD_BYTES,
+  // Browsers advertise permessage-deflate automatically; the server must
+  // accept it. Threshold skips tiny messages where deflate costs more than it
+  // saves. Context takeover is disabled to keep per-connection memory bounded.
+  perMessageDeflate: {
+    threshold: 1024,
+    zlibDeflateOptions: { level: 6 },
+    zlibInflateOptions: { chunkSize: 10 * 1024 },
+    clientNoContextTakeover: true,
+    serverNoContextTakeover: true,
+    concurrencyLimit: 10,
+  },
   verifyClient: (info, done) => {
     if (!isAllowedHost(info.req.headers.host) || !isAllowedHost(info.origin)) {
       return done(false, 403, 'Forbidden');
